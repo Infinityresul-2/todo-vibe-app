@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>To-Do List</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['DM Sans', 'system-ui', 'sans-serif'] },
+          colors: {
+            surface: { DEFAULT: '#18181d', hover: '#222228' },
+            edge: '#2a2a32',
+            accent: { DEFAULT: '#7c5cff', hover: '#9278ff' },
+            complete: '#34c759',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Edit input: revert to previous dark-theme styles (not Tailwind so it works when added via JS) */
+    .task-edit-input {
+      flex: 1;
+      min-width: 0;
+      background: #222228;
+      border: 1px solid #7c5cff;
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.9375rem;
+      font-family: 'DM Sans', system-ui, sans-serif;
+      color: #e8e8ed;
+    }
+    .task-edit-input::placeholder {
+      color: #8888a0;
+    }
+    .task-edit-input:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(124, 92, 255, 0.3);
+    }
+    .sidebar-transition {
+      transition: transform 0.25s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0f0f12] text-[#e8e8ed] font-sans leading-normal antialiased">
+  <!-- Left categories panel (toggle with 3 stripes in top right of panel) -->
+  <aside id="categoriesPanel" class="fixed left-0 top-0 bottom-0 w-[280px] bg-[#18181d] border-r border-edge z-30 flex flex-col sidebar-transition -translate-x-full">
+    <header class="flex items-center justify-between gap-2 p-4 border-b border-edge flex-shrink-0">
+      <span class="text-sm font-semibold text-[#8888a0] uppercase tracking-wider">Categories</span>
+      <button type="button" id="categoriesPanelClose" class="w-9 h-9 flex items-center justify-center rounded-lg text-[#8888a0] hover:bg-surface-hover hover:text-[#e8e8ed] transition-colors" aria-label="Close panel">
+        <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+      </button>
+    </header>
+    <div class="flex-1 overflow-y-auto p-4">
+      <div class="flex gap-2 mb-4">
+        <input type="text" id="newCategoryInput" placeholder="New category..." class="flex-1 bg-surface border border-edge rounded-lg py-2 px-3 text-sm text-[#e8e8ed] placeholder:text-[#8888a0] focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20">
+        <button type="button" id="addCategoryBtn" class="bg-accent hover:bg-accent-hover text-white rounded-lg py-2 px-3 text-sm font-medium whitespace-nowrap">Add</button>
+      </div>
+      <ul id="categoryList" class="list-none flex flex-col gap-1"></ul>
+    </div>
+  </aside>
+  <!-- Backdrop when panel open -->
+  <div id="categoriesBackdrop" class="fixed inset-0 bg-black/50 z-20 opacity-0 pointer-events-none transition-opacity" aria-hidden="true"></div>
+
+  <!-- Main content -->
+  <div class="flex flex-col items-center py-8 px-4 min-h-screen w-full">
+    <div class="w-full max-w-[480px] flex flex-col">
+      <div class="flex items-center justify-between gap-2 mb-7">
+        <h1 id="mainPageTitle" class="text-[1.75rem] font-bold tracking-tight bg-gradient-to-br from-[#e8e8ed] to-[#8888a0] bg-clip-text text-transparent flex-1 min-w-0 truncate">To-Do</h1>
+        <div class="flex items-center gap-1 flex-shrink-0">
+          <button type="button" id="homeBtn" class="w-9 h-9 flex items-center justify-center rounded-lg text-[#8888a0] hover:bg-surface-hover hover:text-[#e8e8ed] transition-colors" aria-label="Back to general To-Do">
+            <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          </button>
+          <button type="button" id="categoriesPanelOpen" class="w-9 h-9 flex items-center justify-center rounded-lg text-[#8888a0] hover:bg-surface-hover hover:text-[#e8e8ed] transition-colors" aria-label="Open categories">
+            <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+          </button>
+        </div>
+      </div>
+    <div class="flex gap-3 mb-6">
+      <input type="text" id="taskInput" placeholder="Add a task..." autocomplete="off" enterkeyhint="done" class="flex-1 bg-surface border border-edge rounded-xl py-3.5 px-4 text-[15px] text-[#e8e8ed] placeholder:text-[#8888a0] focus:outline-none focus:border-accent focus:ring-3 focus:ring-accent/20 transition-shadow">
+      <button type="button" id="addBtn" class="bg-accent hover:bg-accent-hover active:scale-[0.98] text-white rounded-xl py-3.5 px-5 text-[15px] font-semibold transition-colors">Add</button>
+    </div>
+    <ul class="list-none flex flex-col gap-2" id="taskList"></ul>
+    <div class="mt-6 pt-6 border-t border-edge" id="completedPanel">
+      <h2 class="text-xs font-semibold text-[#8888a0] uppercase tracking-wider mb-3">Completed</h2>
+      <ul class="list-none flex flex-col gap-2" id="completedList"></ul>
+    </div>
+    <div class="text-center py-10 px-4 text-[#8888a0] text-[15px]" id="emptyState">
+      <svg class="w-12 h-12 mx-auto mb-4 opacity-50" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z" />
+      </svg>
+      <p>No tasks yet. Add one above.</p>
+    </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'vibe-todo-tasks';
+    const CATEGORIES_KEY = 'vibe-todo-categories';
+
+    const taskInput = document.getElementById('taskInput');
+    const addBtn = document.getElementById('addBtn');
+    const taskList = document.getElementById('taskList');
+    const completedList = document.getElementById('completedList');
+    const completedPanel = document.getElementById('completedPanel');
+    const emptyState = document.getElementById('emptyState');
+    const categoriesPanel = document.getElementById('categoriesPanel');
+    const categoriesPanelOpen = document.getElementById('categoriesPanelOpen');
+    const categoriesPanelClose = document.getElementById('categoriesPanelClose');
+    const categoriesBackdrop = document.getElementById('categoriesBackdrop');
+    const categoryList = document.getElementById('categoryList');
+    const newCategoryInput = document.getElementById('newCategoryInput');
+    const addCategoryBtn = document.getElementById('addCategoryBtn');
+    const mainPageTitle = document.getElementById('mainPageTitle');
+    const homeBtn = document.getElementById('homeBtn');
+
+    let tasks = loadTasks();
+    let categories = loadCategories();
+    let selectedCategoryId = null;
+
+    function loadTasks() {
+      try {
+        const data = localStorage.getItem(STORAGE_KEY);
+        const list = data ? JSON.parse(data) : [];
+        list.forEach(t => { if (t.categoryId === undefined) t.categoryId = null; });
+        return list;
+      } catch {
+        return [];
+      }
+    }
+
+    function loadCategories() {
+      try {
+        const data = localStorage.getItem(CATEGORIES_KEY);
+        if (data) return JSON.parse(data);
+        return [
+          { id: 'work', name: 'Work' },
+          { id: 'personal', name: 'Personal' },
+          { id: 'study', name: 'Study' },
+        ];
+      } catch {
+        return [
+          { id: 'work', name: 'Work' },
+          { id: 'personal', name: 'Personal' },
+          { id: 'study', name: 'Study' },
+        ];
+      }
+    }
+
+    function saveTasks() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    function saveCategories() {
+      localStorage.setItem(CATEGORIES_KEY, JSON.stringify(categories));
+    }
+
+    function openCategoriesPanel() {
+      categoriesPanel.classList.remove('-translate-x-full');
+      categoriesBackdrop.classList.remove('opacity-0', 'pointer-events-none');
+    }
+
+    function closeCategoriesPanel() {
+      categoriesPanel.classList.add('-translate-x-full');
+      categoriesBackdrop.classList.add('opacity-0', 'pointer-events-none');
+    }
+
+    categoriesPanelOpen.addEventListener('click', openCategoriesPanel);
+    categoriesPanelClose.addEventListener('click', closeCategoriesPanel);
+    categoriesBackdrop.addEventListener('click', closeCategoriesPanel);
+
+    function render() {
+      const currentTasks = selectedCategoryId == null
+        ? tasks.filter(t => t.categoryId == null)
+        : tasks.filter(t => t.categoryId === selectedCategoryId);
+      const cat = selectedCategoryId ? categories.find(c => c.id === selectedCategoryId) : null;
+      mainPageTitle.textContent = cat ? cat.name : 'To-Do';
+      mainPageTitle.classList.toggle('bg-clip-text', true);
+      mainPageTitle.classList.toggle('text-transparent', true);
+      taskInput.placeholder = cat ? `Add task to ${cat.name}...` : 'Add a task...';
+      homeBtn.classList.toggle('opacity-50', selectedCategoryId == null);
+      homeBtn.classList.toggle('cursor-not-allowed', selectedCategoryId == null);
+      homeBtn.classList.toggle('pointer-events-none', selectedCategoryId == null);
+
+      taskList.innerHTML = '';
+      completedList.innerHTML = '';
+      emptyState.hidden = currentTasks.length > 0;
+      completedPanel.hidden = !currentTasks.some(t => t.completed);
+
+      [...currentTasks].reverse().forEach(task => {
+        const index = tasks.indexOf(task);
+        if (task.completed) {
+          const li = document.createElement('li');
+          li.className = 'task completed flex items-center gap-3 bg-surface border border-edge rounded-xl py-3.5 px-4 hover:bg-surface-hover transition-colors';
+          li.innerHTML = `
+            <button type="button" class="task-check w-[22px] h-[22px] rounded-md flex items-center justify-center flex-shrink-0 cursor-pointer bg-complete border-2 border-complete text-white" aria-label="Toggle complete">
+              <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.916 4.626a.75.75 0 01.208 1.04l-9 13.5a.75.75 0 01-1.154.114l-6-6a.75.75 0 011.06-1.06l5.353 5.353 8.493-12.739a.75.75 0 011.04-.208z" clip-rule="evenodd"/></svg>
+            </button>
+            <span class="task-text flex-1 text-[15px] break-words min-w-0">${escapeHtml(task.text)}</span>
+            <span class="text-xs font-semibold text-complete bg-complete/15 py-1 px-2 rounded-md flex-shrink-0">Completed</span>
+            <button type="button" class="task-delete w-9 h-9 flex items-center justify-center rounded-lg text-[#8888a0] hover:text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer border-0 bg-transparent" aria-label="Delete task">
+              <svg class="w-[18px] h-[18px]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+            </button>
+          `;
+          bindCompletedTaskRow(li, index);
+          completedList.appendChild(li);
+        } else {
+          const li = document.createElement('li');
+          li.className = 'task flex items-center gap-3 bg-surface border border-edge rounded-xl py-3.5 px-4 hover:bg-surface-hover transition-colors';
+          li.innerHTML = `
+            <button type="button" class="task-check w-[22px] h-[22px] border-2 border-edge rounded-md flex items-center justify-center flex-shrink-0 cursor-pointer bg-transparent" aria-label="Toggle complete"></button>
+            <span class="task-text flex-1 text-[15px] break-words min-w-0">${escapeHtml(task.text)}</span>
+            <div class="task-menu relative flex-shrink-0">
+              <button type="button" class="task-menu-trigger w-9 h-9 flex items-center justify-center rounded-lg text-[#8888a0] hover:text-[#e8e8ed] hover:bg-surface-hover transition-colors cursor-pointer border-0 bg-transparent" aria-label="Options" aria-haspopup="true" aria-expanded="false">
+                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+              </button>
+              <div class="task-dropdown hidden absolute top-full right-0 mt-1 min-w-[140px] bg-surface-hover border border-edge rounded-xl shadow-xl py-1 z-10">
+                <button type="button" class="task-dropdown-item edit flex items-center gap-2 w-full py-2 px-3 border-0 bg-transparent text-[#e8e8ed] text-sm text-left rounded-md cursor-pointer hover:bg-edge transition-colors">
+                  <svg class="w-4 h-4 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125"/></svg>
+                  Edit
+                </button>
+                <button type="button" class="task-dropdown-item delete flex items-center gap-2 w-full py-2 px-3 border-0 bg-transparent text-[#e8e8ed] text-sm text-left rounded-md cursor-pointer hover:bg-red-500/10 hover:text-red-500 transition-colors">
+                  <svg class="w-4 h-4 flex-shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                  Delete
+                </button>
+              </div>
+            </div>
+          `;
+          bindTaskRow(li, index);
+          taskList.appendChild(li);
+        }
+      });
+      renderCategoriesPanel();
+    }
+
+    function bindCompletedTaskRow(li, index) {
+      const checkBtn = li.querySelector('.task-check');
+      const deleteBtn = li.querySelector('.task-delete');
+      checkBtn.addEventListener('click', () => {
+        tasks[index].completed = false;
+        saveTasks();
+        render();
+      });
+      deleteBtn.addEventListener('click', () => {
+        tasks.splice(index, 1);
+        saveTasks();
+        render();
+      });
+    }
+
+    function bindTaskRow(li, index) {
+      const checkBtn = li.querySelector('.task-check');
+      const menuTrigger = li.querySelector('.task-menu-trigger');
+      const dropdown = li.querySelector('.task-dropdown');
+      const editBtn = li.querySelector('.task-dropdown-item.edit');
+      const deleteBtn = li.querySelector('.task-dropdown-item.delete');
+
+      checkBtn.addEventListener('click', () => {
+        tasks[index].completed = !tasks[index].completed;
+        saveTasks();
+        render();
+      });
+
+      function closeDropdown() {
+        dropdown.classList.add('hidden');
+        menuTrigger.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('click', closeDropdown);
+      }
+
+      dropdown.addEventListener('click', (e) => e.stopPropagation());
+
+      menuTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdown.classList.toggle('hidden');
+        const isOpen = !dropdown.classList.contains('hidden');
+        menuTrigger.setAttribute('aria-expanded', isOpen);
+        if (isOpen) {
+          setTimeout(() => document.addEventListener('click', closeDropdown), 0);
+        } else {
+          document.removeEventListener('click', closeDropdown);
+        }
+      });
+
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeDropdown();
+        startEdit(li, index);
+      });
+
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeDropdown();
+        tasks.splice(index, 1);
+        saveTasks();
+        render();
+      });
+    }
+
+    function startEdit(li, index) {
+      const textEl = li.querySelector('.task-text');
+      if (!textEl) return;
+      const task = tasks[index];
+      const initialText = task.text;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'task-edit-input';
+      input.value = initialText;
+      textEl.replaceWith(input);
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+
+      function finishEdit() {
+        const newText = input.value.trim();
+        const span = document.createElement('span');
+        span.className = 'task-text flex-1 text-[15px] break-words min-w-0';
+        span.textContent = newText || initialText;
+        input.replaceWith(span);
+        tasks[index].text = newText || initialText;
+        saveTasks();
+      }
+
+      input.addEventListener('blur', finishEdit);
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          input.blur();
+        }
+        if (e.key === 'Escape') {
+          input.value = initialText;
+          input.blur();
+        }
+      });
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function addTask() {
+      const text = taskInput.value.trim();
+      if (!text) return;
+      tasks.push({ text, completed: false, categoryId: selectedCategoryId });
+      saveTasks();
+      taskInput.value = '';
+      taskInput.focus();
+      render();
+    }
+
+    function renderCategoriesPanel() {
+      categoryList.innerHTML = '';
+      categories.forEach(cat => {
+        const li = document.createElement('li');
+        li.innerHTML = `<button type="button" class="category-item w-full text-left py-2 px-3 rounded-lg text-sm font-medium transition-colors ${selectedCategoryId === cat.id ? 'bg-accent/20 text-accent' : 'text-[#e8e8ed] hover:bg-surface-hover'}">${escapeHtml(cat.name)}</button>`;
+        li.querySelector('button').addEventListener('click', () => {
+          selectedCategoryId = cat.id;
+          closeCategoriesPanel();
+          render();
+          renderCategoriesPanel();
+        });
+        categoryList.appendChild(li);
+      });
+    }
+
+    function addCategory() {
+      const name = newCategoryInput.value.trim();
+      if (!name) return;
+      const id = 'cat-' + Date.now();
+      categories.push({ id, name });
+      saveCategories();
+      newCategoryInput.value = '';
+      selectedCategoryId = id;
+      closeCategoriesPanel();
+      render();
+      renderCategoriesPanel();
+    }
+
+    homeBtn.addEventListener('click', () => {
+      if (selectedCategoryId == null) return;
+      selectedCategoryId = null;
+      render();
+      renderCategoriesPanel();
+    });
+
+    addCategoryBtn.addEventListener('click', addCategory);
+    newCategoryInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addCategory(); });
+
+    addBtn.addEventListener('click', addTask);
+    taskInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addTask();
+    });
+
+    render();
+    renderCategoriesPanel();
+  </script>
+</body>
+</html>
